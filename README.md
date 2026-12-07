@@ -96,3 +96,24 @@ Ese es el link que compartes con los técnicos (por WhatsApp, por ejemplo). Como
 - Apps Script tiene cuotas gratuitas generosas para una pyme (decenas de miles de llamadas al día) — no debería ser un problema con el volumen de SAIFO.
 - Las fotos se comprimen en el celular antes de enviarse (lado ancho máx. 1280 px) para que pesen poco y se suban rápido incluso con señal débil.
 - Si dos técnicos envían exactamente al mismo segundo, el backend usa un bloqueo corto para que no se pisen las filas.
+
+---
+
+## v4 — Materiales usados y módulo Oficina
+
+### Materiales (Instalación y Soporte)
+- Cada formulario tiene la sección **Materiales usados** con botones − / + y cantidad. En Instalación es obligatorio anotar al menos uno; en Soporte es opcional.
+- Se guarda en dos lugares: un resumen en la fila del registro (columna `Materiales usados`) y **una fila por material** en la pestaña `MATERIALES_USADOS` (Fecha, Hora, Tipo de registro, Técnico, N° de contrato, Material, Cantidad, Unidad, Fila del registro). Esa pestaña sirve para sumar y descontar del inventario.
+- La lista de materiales se edita en el Sheet: pestaña `CATALOGOS`, columna `MATERIALES`, formato `Nombre|unidad|paso` (el paso es lo que suma el botón +; ej. `Fibra óptica drop 2 hilos|m|10`). Aparece sola en la app.
+
+### Oficina
+- Botón **Oficina** en el inicio (o el enlace directo `.../saifo-campo-tecnicos/#oficina`). Pide usuario y contraseña.
+- Panel: resumen, ventas por seguir, soportes sin resolver, instalaciones, retiros, soporte, recorridos y consumo de materiales (con descarga CSV). Filtros por período y técnico, y buscador.
+- Botón **Abrir hoja de cálculo** lleva al Google Sheet (cada pestaña tiene su enlace directo). Para abrir el Sheet directamente, esa persona debe tener acceso al archivo en Google.
+- Seguridad: las contraseñas se guardan con sal + hash en las Propiedades del Apps Script (no en el Sheet ni en la app). La sesión dura 12 horas; 5 intentos fallidos bloquean 15 minutos.
+
+### Publicar la v4
+1. **Apps Script**: reemplazar `Code.gs` con `apps-script/Code.gs`, guardar. Ejecutar una vez `configurarOficinaYMateriales` (no borra datos). Luego *Implementar → Gestionar implementaciones → Editar → Versión nueva* (mantiene la misma URL).
+2. **Usuarios de oficina**: en `CREAR_USUARIO_OFICINA` escribir USUARIO, CLAVE (mínimo 8 caracteres) y NOMBRE, ejecutar, y volver a poner `CAMBIAR`. `LISTAR_USUARIOS_OFICINA` y `ELIMINAR_USUARIO_OFICINA` administran los demás.
+3. **GitHub**: subir `app.js`, `config.js`, `oficina.js` (nuevo), `index.html`, `styles.css`, `sw.js` y `README.md` al repositorio.
+4. No ejecutar de nuevo `configurarHojas`: renombra a (v1) las pestañas que ya tienen datos.
