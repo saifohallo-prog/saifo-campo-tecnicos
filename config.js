@@ -21,7 +21,24 @@ const CATALOGOS_RESPALDO = {
   TIPO_FALLA: ["Sin señal (caída total)", "Señal intermitente", "Velocidad baja", "Falla de equipo (ONT/router)", "Falla eléctrica / sin energía", "Cable o caja NAP dañada (corte físico)", "Configuración / Wi-Fi", "Falsa alarma", "Otro (detallar en observaciones)"],
   EQUIPO_CAMBIADO: ["No se cambió", "ONT", "Router", "ONT y router"],
   RESULTADO_RECORRIDO: ["Venta cerrada (contrato generado)", "Interesado - dar seguimiento", "Referido - dar seguimiento", "No había puerto libre en la caja", "No había nadie en casa", "No le interesó", "Ya tiene otro proveedor", "Zona sin cobertura confirmada"],
-  MATERIAL_ENTREGADO: ["Volante impreso", "Explicación verbal de los planes", "Volante + explicación", "Ninguno"]
+  MATERIAL_ENTREGADO: ["Volante impreso", "Explicación verbal de los planes", "Volante + explicación", "Ninguno"],
+  // Materiales de obra para la descarga. Formato: "Nombre|unidad|paso del botón +/-" (el paso es opcional).
+  // La lista oficial se edita en la pestaña CATALOGOS (columna MATERIALES) del Google Sheet.
+  MATERIALES: [
+    "Fibra óptica drop 2 hilos|m|10",
+    "Conector APC|u",
+    "Conector UPC|u",
+    "Transición APC/UPC (adaptador)|u",
+    "Tensor (retención del cable drop)|u",
+    "Patch cord SC/APC|u",
+    "Pigtail SC/APC|u",
+    "Roseta óptica / caja terminal|u",
+    "Protector de empalme (termocontraíble)|u",
+    "Herraje / abrazadera para poste|u",
+    "Grapas para cable|u",
+    "Amarras / precintos plásticos|u",
+    "Cinta aislante|u"
+  ]
 };
 
 // Cajas NAP por ruta (distrito+ruta : cantidad de cajas), según el ERP.
@@ -35,6 +52,8 @@ const PUERTOS_POR_NAP = 16;
 //   contrato  -> buscador de contrato (normaliza 500 / Ct500 / CT004-000500)
 //   nap       -> Distrito → Ruta → NAP en cascada (llena 4 columnas)
 //   puerto    -> lista 1..16
+//   materiales -> lista de materiales con cantidad (+/-); se guarda un resumen
+//                 en la fila y una fila por material en la pestaña MATERIALES_USADOS
 // "si": el campo solo aparece (y solo es obligatorio) si otro campo tiene
 //       alguno de esos valores. "siContiene": si el valor contiene ese texto.
 // ============================================================================
@@ -53,6 +72,7 @@ const FORMULARIOS = {
       { key: "Plan contratado", label: "Plan contratado", type: "select", cat: "PLANES", required: true },
       { key: "Potencia óptica medida (dBm)", label: "Potencia óptica medida (dBm)", type: "number", placeholder: "Ej. -19.5" },
       { key: "Dirección / referencia", label: "Dirección / referencia", type: "text", required: true },
+      { key: "Materiales usados", label: "Materiales usados (para la descarga de inventario)", type: "materiales", cat: "MATERIALES", required: true },
       { key: "Observaciones", label: "Observaciones", type: "textarea" }
     ],
     fotos: [
@@ -104,6 +124,7 @@ const FORMULARIOS = {
       { key: "Resuelto en sitio", label: "¿Resuelto en sitio?", type: "select", cat: "SI_NO", required: true },
       { key: "NAP", label: "Caja NAP", type: "nap", required: true },
       { key: "Dirección / referencia", label: "Dirección / referencia", type: "text" },
+      { key: "Materiales usados", label: "Materiales usados (si gastó alguno)", type: "materiales", cat: "MATERIALES" },
       { key: "Observaciones", label: "Observaciones", type: "textarea" }
     ],
     fotos: [
