@@ -146,6 +146,7 @@ async function cargarDatos() {
 
 function irAHome() {
   $btnAtras.hidden = true;
+  $app.classList.remove("wide");
   $titulo.textContent = "SAIFO · Registro de campo";
   renderHome();
   window.scrollTo(0, 0);
@@ -153,6 +154,7 @@ function irAHome() {
 
 function irAFormulario(tipoKey) {
   $btnAtras.hidden = false;
+  $app.classList.remove("wide");
   const def = FORMULARIOS[tipoKey];
   $titulo.textContent = def.icono + " " + def.titulo;
   renderFormulario(tipoKey);
@@ -184,13 +186,18 @@ async function renderHome() {
         </button>`;
       }).join("")}
     </div>
+    <button class="home-oficina" id="btnOficina">
+      <span class="icono">🏢</span>
+      <span class="home-oficina-txt"><strong>Oficina</strong><span>Seguimiento de lo que cargan los técnicos · requiere usuario y contraseña</span></span>
+    </button>
     <p class="home-aviso" id="homeAviso">
       Toca el botón de la situación en la que estás. La ubicación se toma sola con el GPS del celular.
     </p>
   `;
-  $app.querySelectorAll(".home-btn").forEach(btn => {
+  $app.querySelectorAll(".home-btn[data-tipo]").forEach(btn => {
     btn.addEventListener("click", () => irAFormulario(btn.dataset.tipo));
   });
+  document.getElementById("btnOficina").addEventListener("click", () => irAOficina());
   const n = await actualizarBarraPendientes();
   if (n) {
     document.getElementById("homeAviso").insertAdjacentHTML("beforeend",
@@ -214,6 +221,8 @@ function campoHtml(c) {
   } else if (c.type === "puerto") {
     const puertos = Array.from({ length: PUERTOS_POR_NAP }, (_, i) => String(i + 1));
     control = `<select ${base}>${opcionesHtml(puertos)}</select>`;
+  } else if (c.type === "materiales") {
+    control = materialesHtml(c);
   } else if (c.type === "textarea") {
     control = `<textarea ${base}></textarea>`;
   } else if (c.type === "contrato") {
@@ -238,6 +247,72 @@ function campoHtml(c) {
     control = `<input type="${t}" ${base}${c.placeholder ? ` placeholder="${escHtml(c.placeholder)}"` : ""}${extra}>`;
   }
   return `<div class="campo" data-campo="${escHtml(c.key)}"><label>${escHtml(c.label)}${req}</label>${control}</div>`;
+}
+
+// ---------------------------------------------------------------- Materiales usados
+
+// "Fibra óptica drop 2 hilos|m|10" -> { nombre, unidad, paso }
+function parseMaterial(txt) {
+  const p = String(txt).split("|");
+  const paso = parseFloat(p[2]);
+  return { nombre: (p[0] || "").trim(), unidad: (p[1] || "u").trim(), paso: paso > 0 ? paso : 1 };
+}
+
+function materialesHtml(c) {
+  const lista = (datos.catalogos[c.cat] || CATALOGOS_RESPALDO[c.cat] || []).map(parseMaterial).filter(m => m.nombre);
+  const filas = lista.map(m => `
+    <div class="mat-fila" data-nombre="${escHtml(m.nombre)}" data-unidad="${escHtml(m.unidad)}" data-paso="${m.paso}">
+      <div class="mat-nombre">${escHtml(m.nombre)} <span class="mini">(${escHtml(m.unidad)})</span></div>
+      <div class="mat-ctl">
+        <button type="button" class="mat-btn" data-mat="menos" aria-label="Menos">−</button>
+        <input type="number" inputmode="decimal" min="0" step="any" placeholder="0" aria-label="Cantidad de ${escHtml(m.nombre)}">
+        <button type="button" class="mat-btn" data-mat="mas" aria-label="Más">+</button>
+      </div>
+    </div>`).join("");
+  return `
+    <div class="mat-box" data-materiales="${escHtml(c.key)}">
+      <p class="mini mat-ayuda">Anota lo que gastaste. Deja vacío lo que no usaste.</p>
+      ${filas}
+      <div class="mat-resumen mini" data-mat-resumen>Ningún material anotado</div>
+    </div>`;
+}
+
+function iniciarMateriales(box) {
+  const actualizar = () => {
+    let n = 0;
+    box.querySelectorAll(".mat-fila").forEach(f => {
+      const usado = parseFloat(f.querySelector("input").value) > 0;
+      f.classList.toggle("usado", usado);
+      if (usado) n++;
+    });
+    box.querySelector("[data-mat-resumen]").textContent =
+      n ? n + (n === 1 ? " material anotado" : " materiales anotados") : "Ningún material anotado";
+  };
+  box.addEventListener("click", e => {
+    const b = e.target.closest("[data-mat]");
+    if (!b) return;
+    const fila = b.closest(".mat-fila");
+    const input = fila.querySelector("input");
+    const paso = parseFloat(fila.dataset.paso) || 1;
+    const actual = parseFloat(input.value) || 0;
+    const nuevo = b.dataset.mat === "mas" ? actual + paso : Math.max(0, actual - paso);
+    input.value = nuevo > 0 ? String(Math.round(nuevo * 100) / 100) : "";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  box.addEventListener("input", actualizar);
+}
+
+function leerMateriales(form) {
+  const out = [];
+  form.querySelectorAll(".mat-fila").forEach(f => {
+    const v = parseFloat(f.querySelector("input").value);
+    if (v > 0) out.push({ nombre: f.dataset.nombre, unidad: f.dataset.unidad, cantidad: Math.round(v * 100) / 100 });
+  });
+  return out;
+}
+
+function resumenMateriales(lista) {
+  return lista.map(m => m.nombre + ": " + m.cantidad + " " + m.unidad).join("; ");
 }
 
 function fotoHtml(f, i) {
@@ -294,6 +369,7 @@ function renderFormulario(tipoKey) {
 
   form.querySelectorAll(".contrato-box").forEach(box => iniciarBuscadorContrato(box, def));
   form.querySelectorAll("[data-nap]").forEach(grid => iniciarCascadaNap(grid));
+  form.querySelectorAll(".mat-box").forEach(box => iniciarMateriales(box));
   iniciarGps();
   iniciarFotos(def, fotos);
   aplicarCondiciones(def);
@@ -335,9 +411,16 @@ function renderFormulario(tipoKey) {
   document.getElementById("btnEnviar").addEventListener("click", async () => {
     const faltan = [];
     const campos = {};
+    let materiales = [];
 
     def.campos.forEach(c => {
       if (!campoVisible(def, c)) return;
+      if (c.type === "materiales") {
+        materiales = leerMateriales(form);
+        campos[c.key] = resumenMateriales(materiales);
+        if (c.required && !materiales.length) faltan.push(c.label);
+        return;
+      }
       if (c.type === "nap") {
         const grid = form.querySelector(`[data-campo="${CSS.escape(c.key)}"] [data-nap]`);
         const v = valoresNap(grid);
@@ -375,7 +458,7 @@ function renderFormulario(tipoKey) {
     $btnEnviar.textContent = "Guardando...";
 
     try {
-      await db.agregar({ tipo: def.hoja, campos: campos, fotos: fotosEnviar, creado: Date.now() });
+      await db.agregar({ tipo: def.hoja, campos: campos, fotos: fotosEnviar, materiales: materiales, creado: Date.now() });
     } catch (e) {
       toast("No se pudo guardar en el celular: " + e.message, "error");
       $btnEnviar.disabled = false;
@@ -662,7 +745,7 @@ async function enviarUno(registro) {
     method: "POST",
     // text/plain evita el preflight OPTIONS, que Apps Script no responde.
     headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify({ tipo: registro.tipo, campos: registro.campos, fotos: registro.fotos })
+    body: JSON.stringify({ tipo: registro.tipo, campos: registro.campos, fotos: registro.fotos, materiales: registro.materiales || [] })
   });
   return res.json();
 }
@@ -707,6 +790,7 @@ async function sincronizarCola(mostrarError) {
   await migrarColaV1();
   await cargarDatos();
   irAHome();
+  if (location.hash === "#oficina") irAOficina(); // acceso directo: .../#oficina
   sincronizarCola();
   if (navigator.serviceWorker) {
     navigator.serviceWorker.register("sw.js").catch(() => {});
